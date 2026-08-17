@@ -113,6 +113,63 @@ def generate_legitimate_transactions(users, num_transactions):
         transactions.append(transaction)
 
     return transactions
+def inject_velocity_fraud(users, num_transactions):
+    fraud_transactions = []
+
+    transaction_id = 48001
+
+    while len(fraud_transactions) < num_transactions:
+
+        user = random.choice(users)
+
+        burst_size = random.randint(5, 10)
+
+        base_time = datetime(2026, 1, 1) + timedelta(
+            days=random.randint(0, 179),
+            hours=random.randint(8, 20),
+            minutes=random.randint(0, 50)
+        )
+
+        for j in range(burst_size):
+
+            if len(fraud_transactions) >= num_transactions:
+                break
+
+            timestamp = base_time + timedelta(
+                minutes=random.randint(0, 9)
+            )
+
+            amount = max(
+                10,
+                np.random.normal(
+                    user["avg_amount"],
+                    user["avg_amount"] * 0.20
+                )
+            )
+
+            device_id = random.choice(user["devices"])
+
+            latitude = user["home_lat"] + np.random.normal(0, 0.03)
+            longitude = user["home_lon"] + np.random.normal(0, 0.03)
+
+            transaction = {
+                "transaction_id": f"TXN_{transaction_id:06d}",
+                "user_id": user["user_id"],
+                "amount": round(amount, 2),
+                "timestamp": timestamp,
+                "device_id": device_id,
+                "latitude": latitude,
+                "longitude": longitude,
+                "merchant_category": random.choice(MERCHANT_CATEGORIES),
+                "transaction_type": random.choice(TRANSACTION_TYPES),
+                "is_fraud": 1,
+                "fraud_type": "VELOCITY"
+            }
+
+            fraud_transactions.append(transaction)
+            transaction_id += 1
+
+    return fraud_transactions
 if __name__ == "__main__":
 
     users = generate_users(2000)
@@ -122,8 +179,15 @@ if __name__ == "__main__":
         48000
     )
 
-    print(f"Generated users: {len(users)}")
-    print(f"Generated transactions: {len(transactions)}")
+    velocity_fraud = inject_velocity_fraud(
+        users,
+        500
+    )
 
-    print("\nFirst transaction:")
-    print(transactions[0])
+    print(f"Legitimate transactions: {len(transactions)}")
+    print(f"Velocity fraud transactions: {len(velocity_fraud)}")
+
+    print("\nSample velocity fraud:")
+
+    for transaction in velocity_fraud[:5]:
+        print(transaction)

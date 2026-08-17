@@ -215,6 +215,57 @@ def inject_amount_anomaly_fraud(users, num_transactions, start_id=48501):
         fraud_transactions.append(transaction)
 
     return fraud_transactions
+def inject_odd_hour_fraud(users, num_transactions, start_id=49001):
+    fraud_transactions = []
+
+    for i in range(num_transactions):
+
+        user = random.choice(users)
+
+        # Generate a transaction specifically during
+        # the suspicious 2 AM - 5 AM window.
+        hour = random.randint(2, 5)
+
+        timestamp = datetime(2026, 1, 1) + timedelta(
+            days=random.randint(0, 179),
+            hours=hour,
+            minutes=random.randint(0, 59),
+            seconds=random.randint(0, 59)
+        )
+
+        # Keep amount reasonably close to the user's
+        # normal spending so that time is the primary anomaly.
+        amount = max(
+            10,
+            np.random.normal(
+                user["avg_amount"],
+                user["avg_amount"] * 0.25
+            )
+        )
+
+        # Use a known device and nearby location.
+        device_id = random.choice(user["devices"])
+
+        latitude = user["home_lat"] + np.random.normal(0, 0.05)
+        longitude = user["home_lon"] + np.random.normal(0, 0.05)
+
+        transaction = {
+            "transaction_id": f"TXN_{start_id + i:06d}",
+            "user_id": user["user_id"],
+            "amount": round(amount, 2),
+            "timestamp": timestamp,
+            "device_id": device_id,
+            "latitude": latitude,
+            "longitude": longitude,
+            "merchant_category": random.choice(MERCHANT_CATEGORIES),
+            "transaction_type": random.choice(TRANSACTION_TYPES),
+            "is_fraud": 1,
+            "fraud_type": "ODD_HOUR"
+        }
+
+        fraud_transactions.append(transaction)
+
+    return fraud_transactions
 if __name__ == "__main__":
 
     users = generate_users(2000)
@@ -234,11 +285,17 @@ if __name__ == "__main__":
         500
     )
 
+    odd_hour_fraud = inject_odd_hour_fraud(
+        users,
+        500
+    )
+
     print(f"Legitimate transactions: {len(legitimate_transactions)}")
     print(f"Velocity fraud: {len(velocity_fraud)}")
     print(f"Amount anomaly fraud: {len(amount_fraud)}")
+    print(f"Odd-hour fraud: {len(odd_hour_fraud)}")
 
-    print("\nSample amount anomaly fraud:")
+    print("\nSample odd-hour fraud:")
 
-    for transaction in amount_fraud[:4]:
+    for transaction in odd_hour_fraud[:3]:
         print(transaction)

@@ -170,11 +170,56 @@ def inject_velocity_fraud(users, num_transactions):
             transaction_id += 1
 
     return fraud_transactions
+def inject_amount_anomaly_fraud(users, num_transactions, start_id=48501):
+    fraud_transactions = []
+
+    for i in range(num_transactions):
+
+        user = random.choice(users)
+
+        # Make the amount significantly larger than
+        # the user's normal spending.
+        multiplier = random.uniform(8, 20)
+
+        amount = user["avg_amount"] * multiplier
+
+        # Generate a normal-ish daytime timestamp
+        timestamp = datetime(2026, 1, 1) + timedelta(
+            days=random.randint(0, 179),
+            hours=random.randint(8, 21),
+            minutes=random.randint(0, 59),
+            seconds=random.randint(0, 59)
+        )
+
+        # Use a known device and nearby location.
+        # The anomaly here should primarily be the amount.
+        device_id = random.choice(user["devices"])
+
+        latitude = user["home_lat"] + np.random.normal(0, 0.05)
+        longitude = user["home_lon"] + np.random.normal(0, 0.05)
+
+        transaction = {
+            "transaction_id": f"TXN_{start_id + i:06d}",
+            "user_id": user["user_id"],
+            "amount": round(amount, 2),
+            "timestamp": timestamp,
+            "device_id": device_id,
+            "latitude": latitude,
+            "longitude": longitude,
+            "merchant_category": random.choice(MERCHANT_CATEGORIES),
+            "transaction_type": random.choice(TRANSACTION_TYPES),
+            "is_fraud": 1,
+            "fraud_type": "AMOUNT_ANOMALY"
+        }
+
+        fraud_transactions.append(transaction)
+
+    return fraud_transactions
 if __name__ == "__main__":
 
     users = generate_users(2000)
 
-    transactions = generate_legitimate_transactions(
+    legitimate_transactions = generate_legitimate_transactions(
         users,
         48000
     )
@@ -184,10 +229,16 @@ if __name__ == "__main__":
         500
     )
 
-    print(f"Legitimate transactions: {len(transactions)}")
-    print(f"Velocity fraud transactions: {len(velocity_fraud)}")
+    amount_fraud = inject_amount_anomaly_fraud(
+        users,
+        500
+    )
 
-    print("\nSample velocity fraud:")
+    print(f"Legitimate transactions: {len(legitimate_transactions)}")
+    print(f"Velocity fraud: {len(velocity_fraud)}")
+    print(f"Amount anomaly fraud: {len(amount_fraud)}")
 
-    for transaction in velocity_fraud[:5]:
+    print("\nSample amount anomaly fraud:")
+
+    for transaction in amount_fraud[:4]:
         print(transaction)
